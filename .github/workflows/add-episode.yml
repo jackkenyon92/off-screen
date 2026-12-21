@@ -1,5 +1,7 @@
 name: Add episode
 
+# Works for most sites, but YouTube blocks GitHub's computers: for YouTube
+# talks, run mac/add.sh on the Mac instead (see README).
 # Two ways to add a talk:
 #  1. Actions tab > "Add episode" > Run workflow, and paste the link.
 #  2. Open an issue whose title or text contains the link (the iPhone shortcut does this).
@@ -48,12 +50,15 @@ jobs:
           if [ -z "$url" ]; then echo "No link found"; exit 1; fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Make the episode
-        run: python scripts/add_episode.py "${{ steps.link.outputs.url }}"
+        run: |
+          mkdir -p bin && ln -sf "$(which yt-dlp)" bin/yt-dlp
+          bash mac/add.sh "${{ steps.link.outputs.url }}"
+          python scripts/add_to_feed.py inbox
       - name: Save the feed
         run: |
           git config user.name "off-screen bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add episodes.json docs/feed.xml
+          git add episodes.json docs/
           git commit -m "Add episode" || exit 0
           git push
       - name: Report back on the issue
