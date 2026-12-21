@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,6 +31,47 @@ def slugify(text):
     return text[:60] or "episode"
 
 
+def read_info(url):
+    """Ask yt-dlp for the video's details, or None if it can't read the link."""
+    print("Reading", url, flush=True)
+    result = subprocess.run(["yt-dlp", "--dump-single-json", "--no-playlist", url],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        print(result.stderr.strip()[-1500:], flush=True)
+        return None
+    return json.loads(result.stdout)
+
+
+def embedded_videos(url):
+    """Find videos embedded in a web page (YouTube, Vimeo, Brightcove, direct files)."""
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                      "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
+    try:
+        html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    except Exception as err:  # noqa: BLE001
+        print("Couldn't open the page:", err, flush=True)
+        return []
+    found = []
+    for vid in re.findall(r"(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)"
+                          r"([A-Za-z0-9_-]{11})", html):
+        found.append(f"https://www.youtube.com/watch?v={vid}")
+    for vid in re.findall(r"player\.vimeo\.com/video/(\d+)", html):
+        found.append(f"https://vimeo.com/{vid}")
+    for m in re.findall(r"https?://players\.brightcove\.net/[^\s\"'<>]+", html):
+        found.append(m.replace("&amp;", "&"))
+    for m in re.findall(r"https?://[^\s\"'<>]+\.(?:mp4|m3u8|mp3|m4a)(?:\?[^\s\"'<>]*)?", html):
+        found.append(m.replace("&amp;", "&"))
+    found = list(dict.fromkeys(found))
+    print("Embedded videos found:", found or "none", flush=True)
+    if not found:
+        for hint in sorted(set(re.findall(r"(?i)(brightcove|jwplayer|vimeo|youtube|kaltura|"
+                                          r"wistia|vidyard|data-video-id=\"[^\"]+\"|"
+                                          r"data-account=\"[^\"]+\")", html)))[:20]:
+            print("  page mentions:", hint, flush=True)
+    return found
+
+
 def load_episodes():
     if EPISODES.exists():
         return json.loads(EPISODES.read_text())
@@ -43,10 +85,16 @@ def main(url):
         return
 
     work = Path(tempfile.mkdtemp())
-    # 1. Read the video's details without downloading it.
-    info = json.loads(subprocess.run(
-        ["yt-dlp", "--dump-single-json", "--no-playlist", url],
-        check=True, capture_output=True, text=True).stdout)
+    # 1. Read the video's details without downloading it. If yt-dlp can't
+    #    read the page itself, look inside it for an embedded video.
+    info = read_info(url)
+    if info is None:
+        for candidate in embedded_videos(url):
+            info = read_info(candidate)
+            if info:
+                break
+    if info is None:
+        sys.exit(f"Couldn't find a video at {url}")
     if info.get("_type") == "playlist" and info.get("entries"):
         info = info["entries"][0]
 
