@@ -12,8 +12,16 @@ fetch() {
     --audio-quality 64K --postprocessor-args "ExtractAudio:-ac 1" \
     --write-info-json --no-write-playlist-metafiles \
     -o "inbox/%(upload_date>%Y%m%d|00000000)s-%(title).60B.%(ext)s" \
-    --restrict-filenames "$1"
+    --restrict-filenames "$@"
 }
+
+# Substack app links (substack.com/home/post/p-123) -> the post's own address.
+if [[ "$url" =~ substack\.com/(home/post|inbox/post)/p-([0-9]+) ]]; then
+  id="${BASH_REMATCH[2]}"
+  real=$(curl -sL -A "Mozilla/5.0 (Macintosh)" "https://substack.com/api/v1/posts/by-id/$id" \
+         | python3 -c 'import json,sys; print(json.load(sys.stdin)["post"]["canonical_url"])' 2>/dev/null || true)
+  if [ -n "$real" ]; then echo "Substack post: $real"; url="$real"; fi
+fi
 
 if ! fetch "$url"; then
   echo "Looking for a video inside the page..."
