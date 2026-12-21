@@ -15,12 +15,12 @@ fetch() {
     --restrict-filenames "$@"
 }
 
-# Substack app links (substack.com/home/post/p-123) -> the post's own address.
-if [[ "$url" =~ substack\.com/(home/post|inbox/post)/p-([0-9]+) ]]; then
-  id="${BASH_REMATCH[2]}"
-  real=$(curl -sL -A "Mozilla/5.0 (Macintosh)" "https://substack.com/api/v1/posts/by-id/$id" \
-         | python3 -c 'import json,sys; print(json.load(sys.stdin)["post"]["canonical_url"])' 2>/dev/null || true)
-  if [ -n "$real" ]; then echo "Substack post: $real"; url="$real"; fi
+# Substack posts (app links or a publication's /p/ address): take the audio
+# straight from Substack's public post API. Exit 2 means "not one", so go on.
+if [[ "$url" =~ substack\.com/|/p/ ]]; then
+  set +e; python3 scripts/substack_audio.py "$url"; rc=$?; set -e
+  if [ $rc -eq 0 ]; then ls -lh inbox/; exit 0; fi
+  [ $rc -eq 2 ] || exit $rc
 fi
 
 if ! fetch "$url"; then
