@@ -27,6 +27,7 @@ jobs:
     # Only the repository owner can add episodes through issues.
     if: github.event_name == 'workflow_dispatch' || github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       INPUT_URL: ${{ github.event.inputs.url }}
@@ -37,8 +38,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install tools
+        timeout-minutes: 10
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
           pip install --quiet --upgrade "yt-dlp[default]"
       - name: Find the link
         id: link
