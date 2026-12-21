@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Off Screen</title>
+<description>Talks and lectures from around the web, turned into audio for listening away from a screen. Personal feed.</description>
+<link>https://jackkenyon92.github.io/off-screen</link>
+<language>en</language>
+<itunes:author>Jack</itunes:author>
+<itunes:block>Yes</itunes:block>
+<itunes:explicit>false</itunes:explicit>
+<itunes:image href="https://jackkenyon92.github.io/off-screen/cover.jpg"/>
+<itunes:category text="Education"/>
+<atom:link href="https://jackkenyon92.github.io/off-screen/feed.xml" rel="self" type="application/rss+xml"/>
+</channel>
+</rss>
